@@ -1,0 +1,5 @@
+*pack*.json
+*backup*.json
+preview.html
+*.docx
+node_modules/
