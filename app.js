@@ -1,4 +1,5 @@
 'use strict';
+const VERSION='v3';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const fmt=d=>new Date(typeof d==='string'?d+'T12:00':d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
 // ---------- storage: IndexedDB, falling back to memory if the browser blocks it
@@ -90,6 +91,7 @@ V.more=()=>`<h1>More</h1><h2>Backup</h2><p>Your workout history is only on this 
  <h2>Exercises</h2><p>${P.exercises.length} exercises, up to ${fmt(P.latestDoc)}. Loading a newer file keeps your history.</p><label class="btn wide">Load a new exercise file<input type="file" accept=".json,application/json" data-file="pack" hidden></label>
  <h2>Equipment at home</h2>${[...new Set(P.exercises.flatMap(x=>x.equipment))].sort().map((k,n)=>`<p class="row"><input type="checkbox" id="k${n}" data-kit="${esc(k)}" ${S.kit.includes(k)?'checked':''}><label for="k${n}">${esc(k)}</label></p>`).join('')}
  <h2>Equipment for work trips</h2>${[...new Set(P.exercises.flatMap(x=>x.equipment))].filter(k=>k!=='Gym machine').sort().map((k,n)=>`<p class="row"><input type="checkbox" id="t${n}" data-travel="${esc(k)}" ${S.travelKit.includes(k)?'checked':''}><label for="t${n}">${esc(k)}</label></p>`).join('')}
+ <h2>App version</h2><p>${VERSION}</p>
  <h2>Rest timer</h2><div class="chips">${[0,30,60,90,120].map(n=>chip('rest',n,n?n+' sec':'Off',S.rest===n)).join('')}</div>`;
 // ---------- render and routing
 function render(top){
@@ -118,7 +120,7 @@ const A={
  planstart(id){if(S.active)return toast('Finish the workout in progress first.');const s=planned(id),f=Logic.planFilter(s),o=opts();if(s.place==='hotel')o.kit=S.travelKit;let r=Logic.suggest(P.exercises,f,o);S.filter=f;S.draft={name:Logic.PLACES[s.place]+' session',mode:'straight',plan:id,items:r.map(x=>({ex:x.id,on:true}))};save();go('build');if(!r.length)toast('Nothing matches. Add exercises yourself.')},
  mark(id,el){planned(id).mark={key:el.dataset.n,on:Logic.ymd(Date.now())};planned(id).reason='';save();render()},skip(id,el){const s=planned(id);s.mark={key:'missed',on:null};s.reason=el.dataset.n;save();render()},unmark(id){const s=planned(id);if(s.mark.run)delete S.runs[s.mark.run];s.mark=null;s.reason='';save();render()},
  rundone(id){const n=Logic.nextRun(runPlan(),S.runs);if(n)S.runs[n.id]=Date.now();planned(id).mark={key:'completed',on:Logic.ymd(Date.now()),run:n&&n.id};planned(id).reason='';save();render()},
- update(){const w=waiting;if(w)w.postMessage('activate')},
+ update(){location.reload()},
  describe(){S.text=$('#txt').value.trim();const f=Logic.parse(S.text);if(!f.understood){toast('Try naming an area, place or time, such as "30 min core at home".');return}const {understood,...g}=f;S.filter={...g,where:f.where||S.filter.where,minutes:f.minutes||S.filter.minutes||30};suggest()},
  suggest,fwhere(v){S.filter.where=v;save();render()},fmin(v){S.filter.minutes=+v;S.filter.count=null;save();render()},farea(v){S.filter.not=(S.filter.not||[]).filter(a=>a!==v);toggle(S.filter.areas,v);save();render()},ftype(v){toggle(S.filter.types,v);save();render()},fstatus(v){S.filter.status=v||null;save();render()},
  swap(n){const d=S.draft,x=X[d.items[n].ex],o=opts(),ps=d.plan&&planned(d.plan);if(ps&&ps.place==='hotel')o.kit=S.travelKit;(d.tried=d.tried||[]).push(x.id);let y=Logic.swap(P.exercises,x,[...d.items.map(i=>i.ex),...d.tried],S.filter,o);if(!y){d.tried=[x.id];y=Logic.swap(P.exercises,x,d.items.map(i=>i.ex),S.filter,o)}if(!y)return toast('No similar exercise to swap in.');d.items[n]={ex:y.id,on:true};save();render()},
@@ -158,9 +160,7 @@ async function loadFile(file){let j;try{j=JSON.parse(await file.text())}catch(e)
   if(S.draft)S.draft.items=S.draft.items.filter(i=>X[i.ex]);if(S.active)S.active.items=S.active.items.filter(i=>X[i.ex]);save();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();go('build');render(true);toast(j.exercises.length+' exercises loaded')}
  else if(j.kind==='physio-backup'&&j.state&&Array.isArray(j.state.history)){if(!P)return toast('Load the exercise file first.');if((S.history.length||S.active)&&!confirm('Replace everything logged on this phone with the backup?'))return;S={...blank(),...j.state,seq:Math.max(S.seq||0,j.state.seq||0)};if(S.draft)S.draft.items=S.draft.items.filter(i=>X[i.ex]);if(S.active)S.active.items=S.active.items.filter(i=>X[i.ex]);usePack(P);save();render(true);toast('Backup restored')}
  else toast('That is not an exercise file or a backup.')}
-let waiting=null;
-async function watchUpdates(){try{const had=!!navigator.serviceWorker.controller,g=await navigator.serviceWorker.register('sw.js');const show=w=>{waiting=w;$('#upd').hidden=false};if(g.waiting&&had)show(g.waiting);
- g.addEventListener('updatefound',()=>{const w=g.installing;w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)show(w)})});
- let once=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&waiting&&!once){once=true;location.reload()}})}catch(e){}}
+async function watchUpdates(){try{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)$('#upd').hidden=false});
+ const g=await navigator.serviceWorker.register('sw.js');document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')g.update().catch(()=>{})})}catch(e){}}
 addEventListener('hashchange',()=>{stopWatch();render(true)});
 (async()=>{await openDB();const s=await get('state'),q=readMirror(),n=q&&(!s||(q.seq||0)>(s.seq||0))?q:s;if(n)S={...blank(),...n};const p=await get('pack')||window.PACK;if(p)usePack(p);render();wake();if('serviceWorker'in navigator&&location.protocol.startsWith('http')&&!window.PACK)watchUpdates()})();
