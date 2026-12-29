@@ -15,5 +15,17 @@ const w={mode:'circuit',items:[L.newItem(X('Dead Bug'),null,[]),L.newItem(X('Bir
 const h=[{start:1,items:[{ex:X('Single Leg Press').id,rx:'2026-11-25',sets:[{v:'8',w:'40',done:true}]}]}];
 assert.equal(L.newItem(X('Single Leg Press'),null,h).sets[2].w,'40');assert.equal(L.newItem(X('Single Leg Press'),'2025-11-07',h).sets[0].w,'');
 assert.equal(L.youtube('https://youtu.be/dQw4w9WgXcQ?t=3'),'dQw4w9WgXcQ');assert.equal(L.youtube('https://programme.app/x'),null);
+// weekly plan
+const s1=L.session('2027-01-04_2000_gym_45_quads.side-core.strength');assert.deepEqual([s1.id,s1.time,s1.place,s1.minutes,s1.tags],['2027-01-04_2000','20:00','gym',45,['Quads','Side core','Strength']]);
+for(const bad of ['2027-02-30_2000_gym_45','2027-01-04_2500_gym_45','2027-01-04_2000_pool_45','2027-01-04_2000_gym_45_nose','x'])assert.equal(L.session(bad),null,bad);
+assert.equal(L.week('2027-01-04_2000_gym_45,junk'),null);assert.equal(L.monday('2027-01-03'),'2026-12-28');assert.equal(L.monday('2027-01-04'),'2027-01-04');
+let pl=L.week('2027-01-04_2000_gym_45,2027-01-06_0700_home_20');pl[0].log=9;pl=L.merge(pl,L.week('2027-01-07_0700_home_20'));assert.deepEqual(pl.map(s=>s.id),['2027-01-04_2000','2027-01-07_0700']);
+const at=(d,h=20)=>new Date(d+'T'+String(h).padStart(2,'0')+':00').getTime(),lp=X('Single Leg Press'),wk=(id,d,sets,x={})=>({id,start:at(d),end:at(d)+1,items:[{ex:lp.id,rx:'2026-11-25',note:'',pain:false,sets,...x}]}),st=(v,w,done=true)=>({v,w,done});
+const H=[wk(9,'2027-01-05',[st('8','40'),st('8','40'),st('8','40'),st('8','40'),st('8','40',false)])];assert.deepEqual(L.status(pl[0],H,'2027-01-08'),{key:'completed',on:'2027-01-05'});assert.match(L.statusText(pl[0],L.status(pl[0],H,'2027-01-08')),/moved to 2027-01-05/);
+assert.equal(L.status(pl[1],H,'2027-01-08').key,'missed');assert.equal(L.status(pl[1],H,'2027-01-07').key,'planned');H[0].items[0].sets[0].done=false;assert.equal(L.status(pl[0],H,'2027-01-08').key,'partial');
+const full=[st('8','40'),st('8','40')];assert.equal(L.ready([wk(2,'2027-01-05',full),wk(1,'2027-01-01',full)],lp),40);assert.equal(L.ready([wk(2,'2027-01-05',full)],lp),null);assert.equal(L.ready([wk(2,'2027-01-05',full),wk(1,'2027-01-01',[st('6','40')])],lp),null);assert.equal(L.ready([wk(2,'2027-01-05',full,{pain:true}),wk(1,'2027-01-01',full)],lp),null);
+const PH=[wk(2,'2027-01-05',full,{pain:true})],now=at('2027-01-06',7);assert.deepEqual(L.held(PH,now),[lp.id]);assert.deepEqual(L.held(PH,at('2027-01-25')),[]);
+const byId=Object.fromEntries(P.exercises.map(x=>[x.id,x]));for(let n=0;n<100;n++){const r=L.suggest(P.exercises,L.planFilter(s1),{...o,held:[lp.id]});assert(r.length&&!r.includes(lp));const q=L.suggest(P.exercises,L.planFilter(L.session('2027-01-04_2000_hotel_20')),{...o,kit:['Resistance band','Mat']});assert(q.length&&q.every(x=>x.equipment.every(e=>['Resistance band','Mat'].includes(e))))}
+const txt=L.weekText({plan:pl,history:PH,runs:{},byId,routines:P.routines,now:at('2027-01-10',18)});for(const re of [/2027-01-07 07:00 Home 20 min: Missed/,/Quads 5/,/caused pain/,/not started, first is week 1 Long run/,/Thursday morning 0\/1/])assert.match(txt,re);
 console.log('logic tests passed');
 for(const q of ['30 min glutes and hips at home','45 min legs at the gym'])console.log(q,'=>',L.suggest(P.exercises,L.parse(q),o).map(x=>x.name));
