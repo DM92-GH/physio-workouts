@@ -27,6 +27,9 @@ const full=[st('8','40'),st('8','40')];assert.equal(L.ready([wk(2,'2027-01-05',f
 const PH=[wk(2,'2027-01-05',full,{pain:true})],now=at('2027-01-06',7);assert.deepEqual(L.held(PH,now),[lp.id]);assert.deepEqual(L.held(PH,at('2027-01-25')),[]);
 const byId=Object.fromEntries(P.exercises.map(x=>[x.id,x]));for(let n=0;n<100;n++){const r=L.suggest(P.exercises,L.planFilter(s1),{...o,held:[lp.id]});assert(r.length&&!r.includes(lp));const q=L.suggest(P.exercises,L.planFilter(L.session('2027-01-04_2000_hotel_20')),{...o,kit:['Resistance band','Mat']});assert(q.length&&q.every(x=>x.equipment.every(e=>['Resistance band','Mat'].includes(e))))}
 const txt=L.weekText({plan:pl,history:PH,runs:{},byId,routines:P.routines,now:at('2027-01-10',18)});for(const re of [/2027-01-07 07:00 Home 20 min: Missed/,/Quads 5/,/caused pain/,/not started, first is week 1 Long run/,/Thursday morning 0\/1/])assert.match(txt,re);
+const PT=[wk(3,'2027-01-08',[st('8','45'),st('8','45')],{note:'fine',effort:'easy'}),wk(2,'2027-01-05',full,{pain:true,note:'knee\nache'}),wk(1,'2026-12-01',full)];
+const pt=L.physioText({plan:pl,history:PT,runs:{a:at('2027-01-06')},byId,routines:P.routines,from:'2027-01-01',questions:'Can I run?',now:at('2027-01-10',18)});
+for(const re of [/^Summary since 1 Jan\n\n2 workouts logged, 1 run done, 2 planned sessions missed\./,/Caused pain:\n- Single Leg Press, 5 Jan: knee ache/,/Too easy:\n- Single Leg Press, 8 Jan: fine/,/Single Leg Press \(2x\): 2 x 8 reps at 40kg, now 2 x 8 reps at 45kg/,/Questions:\nCan I run\?$/])assert.match(pt,re);
 const V=f=>/VERSION='(v\d+)'/.exec(require('fs').readFileSync(__dirname+'/'+f,'utf8'))[1];assert.equal(V('sw.js'),V('app.js'));
 console.log('logic tests passed');
 for(const q of ['30 min glutes and hips at home','45 min legs at the gym'])console.log(q,'=>',L.suggest(P.exercises,L.parse(q),o).map(x=>x.name));

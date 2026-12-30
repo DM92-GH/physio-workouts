@@ -4,11 +4,11 @@ const [pack,shots]=process.argv.slice(2),T={'.html':'text/html','.js':'text/java
 (async()=>{let bump='';const srv=http.createServer((q,r)=>{let f=path.join(__dirname,q.url.split('?')[0].replace('/sub',''));if(f.endsWith('/'))f+='index.html';fs.readFile(f,(e,b)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[path.extname(f)]||'text/plain'});r.end(f.endsWith('sw.js')?b+bump:b)})}).listen(0);
 const url='http://localhost:'+srv.address().port+'/sub/',b=await chromium.launch(),c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,timezoneId:'Europe/London',permissions:['clipboard-read','clipboard-write']}),p=await c.newPage();
 p.setDefaultTimeout(5000);const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('dialog',d=>d.accept());
-const shot=n=>shots&&p.screenshot({path:`${shots}/${n}.png`,fullPage:true}),act=(a,n=0)=>p.locator(`[data-act="${a}"]`).nth(n).click(),main=()=>p.textContent('main'),wide=async n=>assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390,'overflow on '+n);
+const shot=n=>shots&&p.screenshot({path:`${shots}/${n}.png`,fullPage:true}),act=(a,n=0)=>p.locator(`[data-act="${a}"]`).nth(n).click(),main=()=>p.textContent('main'),wide=async n=>assert.equal(await p.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.querySelector('#app').scrollWidth)),390,'overflow on '+n);
 const time=t=>p.clock.setFixedTime(new Date(t));await p.clock.install({time:new Date('2027-01-03T18:30:00')});
 await p.goto(url);await p.setInputFiles('[data-file=any]',pack);await p.waitForSelector('#txt');await p.evaluate(()=>navigator.serviceWorker.ready);
 const A='2027-01-04_2000_gym_45_quads.glutes',B='2027-01-06_0700_home_20_core',C='2027-01-07_1900_hotel_20',D='2027-01-09_1000_run_30';
-await p.goto(url+'#week/'+[A,B,C,D].join(','));await p.waitForSelector('[href="#s/2027-01-04_2000"]');assert.equal(await p.locator('main .card').count(),4);assert.match(await p.evaluate(()=>location.hash),/^#plan$/);
+await p.goto(url+'#week/'+[A,B,C,D].join(','));await p.waitForSelector('[href="#s/2027-01-04_2000"]');assert.equal(await p.locator('main a[href^="#s/"]').count(),4);assert.match(await p.evaluate(()=>location.hash),/^#plan$/);
 await time('2027-01-04T19:55:00');await p.goto(url+'#session/'+A);await act('planstart');await p.waitForSelector('[data-pick]');assert.match(await main(),/Gym session/);await act('swap');await act('start');await p.waitForSelector('.set');
 for(let i=0;i<9&&await p.locator('.tick[aria-pressed=false]').count();i++)await p.locator('.tick[aria-pressed=false]').first().click();
 await p.goto(url+'#workout');await act('finish');await p.waitForSelector('[data-act=share]');await p.goto(url+'#s/2027-01-04_2000');assert.match(await main(),/Partial/);
@@ -16,8 +16,8 @@ await time('2027-01-07T19:00:00');await p.goto(url+'#s/2027-01-07_1900');await a
 await time('2027-01-10T18:30:00');await p.goto(url+'#s/2027-01-09_1000');assert.match(await main(),/Week 1: Long run/);await act('rundone');assert.match(await main(),/Completed \(moved to 2027-01-10\)/);
 await p.goto(url+'#plans');await p.locator('summary',{hasText:'10-week'}).click();assert(await p.locator('[data-run]:visible').first().isChecked());
 await p.goto(url+'#plan');await p.waitForTimeout(100);assert.match(await main(),/1 partial, 2 missed, 1 completed/);await shot('plan');await wide('plan');await act('copyweek');await p.waitForTimeout(100);const t=await p.evaluate(()=>navigator.clipboard.readText());assert.match(t,/Partial/);assert.match(t,/Missed \(travel\)/);assert.match(t,/next is week 1 Workout/);console.log(t);
-await p.goto(url+'#week/2027-01-04_2000_gym');await p.waitForTimeout(100);assert.match(await p.textContent('#toast'),/could not be read/);assert.equal(await p.locator('main .card').count(),4);
-await p.goto(url+'#week/2027-01-06_1800_home_30');await p.waitForTimeout(100);assert.equal(await p.locator('main .card').count(),4);assert.match(await main(),/18:00/);assert.doesNotMatch(await main(),/07:00/);
-await p.goto(url+'#more');await wide('more');await p.reload();await p.goto(url+'#plan');assert.equal(await p.locator('main .card').count(),4);
+await p.goto(url+'#week/2027-01-04_2000_gym');await p.waitForTimeout(100);assert.match(await p.textContent('#toast'),/could not be read/);assert.equal(await p.locator('main a[href^="#s/"]').count(),4);
+await p.goto(url+'#week/2027-01-06_1800_home_30');await p.waitForTimeout(100);assert.equal(await p.locator('main a[href^="#s/"]').count(),4);assert.match(await main(),/18:00/);assert.doesNotMatch(await main(),/07:00/);
+await p.goto(url+'#more');await wide('more');await p.reload();await p.goto(url+'#plan');assert.equal(await p.locator('main a[href^="#s/"]').count(),4);
 bump='\n// newer';await p.evaluate(()=>navigator.serviceWorker.getRegistration().then(g=>g.update()));await p.waitForSelector('#upd:not([hidden])');await Promise.all([p.waitForNavigation(),act('update')]);await p.waitForSelector('main .card');
 assert.deepEqual(errs,[]);console.log('plan browser tests passed');await b.close();srv.close();srv.closeAllConnections()})().catch(e=>{console.error(e);process.exit(1)});

@@ -5,7 +5,7 @@ const [pack,shots]=process.argv.slice(2),T={'.html':'text/html','.js':'text/java
 const url='http://localhost:'+srv.address().port+'/',b=await chromium.launch(),c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,acceptDownloads:true}),p=await c.newPage();
 p.setDefaultTimeout(5000);const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()==='error'&&errs.push(m.text()));p.on('dialog',d=>d.accept(d.type()==='prompt'?'Test plan':undefined));
 const shot=n=>shots&&p.screenshot({path:`${shots}/${n}.png`});const act=(a,n=0)=>p.locator(`[data-act="${a}"]`).nth(n).click();
-const wide=async n=>assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390,'overflow on '+n);
+const wide=async n=>assert.equal(await p.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.querySelector('#app').scrollWidth)),390,'overflow on '+n);
 await p.goto(url);await p.setInputFiles('[data-file=any]',pack);await p.waitForSelector('#txt');
 await p.evaluate(()=>navigator.serviceWorker.ready);await p.reload();await p.waitForFunction(()=>navigator.serviceWorker.controller);
 await c.setOffline(true);srv.close();srv.closeAllConnections();await p.reload();await p.waitForSelector('#txt'); // everything below runs with no server at all

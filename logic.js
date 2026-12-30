@@ -46,7 +46,7 @@ function swap(all,x,used,f,o){return all.filter(y=>!used.includes(y.id)&&y.areas
  .map(y=>({y,s:score(y,{...f,areas:x.areas},o)+(y.type===x.type?2:0)})).sort((a,b)=>b.s-a.s).map(p=>p.y)[0]||null}
 function lastSets(history,id,rx){for(const w of history){const it=w.items.find(i=>i.ex===id&&i.rx===rx&&i.sets.some(s=>s.done));if(it)return{date:w.start,sets:it.sets.filter(s=>s.done)}}return null}
 function newItem(x,rx,history){const r=x.prescriptions.find(p=>p.date===rx)||x.prescriptions[0],l=lastSets(history,x.id,r.date),n=rows(r.dose);
- return{ex:x.id,rx:r.date,note:'',pain:false,useW:x.load==='weight'||!!(l&&l.sets.some(s=>s.w)),sets:Array.from({length:n},(_,i)=>{const p=l&&(l.sets[i]||l.sets[l.sets.length-1]);return{v:r.dose.lo?String(r.dose.lo):'',w:p?p.w||'':'',band:p?p.band||'':'',done:false}})}}
+ return{ex:x.id,rx:r.date,note:'',pain:false,effort:'',useW:x.load==='weight'||!!(l&&l.sets.some(s=>s.w)),sets:Array.from({length:n},(_,i)=>{const p=l&&(l.sets[i]||l.sets[l.sets.length-1]);return{v:r.dose.lo?String(r.dose.lo):'',w:p?p.w||'':'',band:p?p.band||'':'',done:false}})}}
 // ---------- weekly plan
 // A session is written date_time_place_minutes[_tags], e.g. 2027-01-04_2000_gym_45_quads.side-core
 const slug=a=>a.toLowerCase().replace(/ /g,'-'),PLACES={home:'Home',gym:'Gym',hotel:'Hotel room',run:'Run'};
@@ -75,20 +75,31 @@ function held(history,now){const seen={},out=[];for(const w of history)for(const
 function ready(history,x,rx){const r=x.prescriptions.find(p=>p.date===rx)||x.prescriptions[0];if(x.load!=='weight'||r.dose.unit!=='reps'||!r.dose.hi)return null;const l=[];
  for(const w of history){const i=w.items.find(i=>i.ex===x.id&&i.rx===r.date&&i.sets.some(s=>s.done));if(i)l.push(i);if(l.length===2)break}
  if(l.length<2||l.some(i=>i.pain||i.sets.some(s=>!s.done||+s.v<r.dose.hi||!+s.w)))return null;const lo=i=>Math.min(...i.sets.map(s=>+s.w));return lo(l[0])>=lo(l[1])?lo(l[0]):null}
-function weekText({plan,history,runs,byId,routines,now}){const today=ymd(now),from=addDays(today,-13),out=['Physio app summary, '+today];
+function weekText({plan,history,runs,byId,routines,now,physio}){const today=ymd(now),from=addDays(today,-13),out=['Physio app summary, '+today];
  const recent=plan.filter(s=>s.date>=from&&s.date<=addDays(today,7));out.push('','Planned sessions:');
  if(!recent.length)out.push('none');for(const s of recent)out.push(`${s.date} ${s.time} ${PLACES[s.place]} ${s.minutes} min${s.tags.length?' '+s.tags.join(', '):''}: ${statusText(s,s.date===today&&!s.log&&!s.mark?{key:'planned'}:status(s,history,today))}`);
  const extra=history.filter(w=>ymd(w.start)>=from&&!plan.some(s=>s.log===w.id));if(extra.length)out.push('','Other workouts: '+extra.map(w=>ymd(w.start)+' '+w.items.filter(i=>i.sets.some(s=>s.done)).map(i=>byId[i.ex]?byId[i.ex].name:i.name).join(', ')).join('; '));
  const l=areaLast(history,byId),all=[...new Set(Object.values(byId).flatMap(x=>x.areas))].sort();out.push('','Days since each area was trained: '+all.map(a=>a+' '+(l[a]?Math.round((new Date(today+'T12:00')-new Date(ymd(l[a])+'T12:00'))/864e5):'never')).join(', '));
- const pain=[];for(const w of history)if(ymd(w.start)>=from)for(const i of w.items)if(i.pain||i.note)pain.push(`${ymd(w.start)} ${byId[i.ex]?byId[i.ex].name:i.name}${i.pain?' [caused pain]':''}${i.note?' '+i.note.replace(/\s+/g,' '):''}`);if(pain.length)out.push('','Pain and notes: '+pain.join('; '));
+ const pain=[];for(const w of history)if(ymd(w.start)>=from)for(const i of w.items)if(i.pain||i.note||i.effort==='hard')pain.push(`${ymd(w.start)} ${byId[i.ex]?byId[i.ex].name:i.name}${i.pain?' [caused pain]':''}${i.effort==='hard'?' [too hard]':''}${i.note?' '+i.note.replace(/\s+/g,' '):''}`);if(pain.length)out.push('','Pain and notes: '+pain.join('; '));
  const up=Object.values(byId).map(x=>[x,ready(history,x)]).filter(p=>p[1]);if(up.length)out.push('','Ready for a little more weight: '+up.map(([x,w])=>x.name+' (now '+w+'kg)').join(', '));
  const rp=routines.filter(r=>r.weeks).sort((a,b)=>a.date<b.date?1:-1)[0];if(rp){const n=nextRun(rp,runs);out.push('',rp.name+': '+(n?(n.done?n.done+' sessions done, next is':'not started, first is')+` week ${n.week} ${n.name}: ${n.text}`:'finished'))}
+ const ap=(physio||[]).filter(a=>a.date>=today).sort((a,b)=>a.date<b.date?-1:1)[0];if(ap)out.push('','Next physio appointment: '+ap.date+(ap.time?' '+ap.time:''));
  const slots={};for(const s of plan){if(s.date<addDays(today,-56)||s.date>=today)continue;const k=new Date(s.date+'T12:00').toLocaleDateString('en-GB',{weekday:'long'})+' '+(+s.time.slice(0,2)<12?'morning':+s.time.slice(0,2)<17?'afternoon':'evening');const q=slots[k]=slots[k]||[0,0];q[1]++;if(status(s,history,today).key!=='missed')q[0]++}
  if(Object.keys(slots).length)out.push('','Last 8 weeks by slot (done or partial / planned): '+Object.entries(slots).map(([k,v])=>`${k} ${v[0]}/${v[1]}`).join(', '));return out.join('\n')}
+// Plain-text summary for the physio, covering everything logged from a date.
+function physioText({plan,history,runs,byId,routines,from,questions,now}){const d=x=>new Date((typeof x==='string'?x+'T12:00':x)).toLocaleDateString('en-GB',{day:'numeric',month:'short'}),nm=i=>byId[i.ex]?byId[i.ex].name:i.name,today=ymd(now);
+ const H=history.filter(w=>ymd(w.start)>=from).slice().reverse(),out=[`Summary since ${d(from)}`,''],done=i=>i.sets.filter(s=>s.done),un=i=>i.unit||(byId[i.ex]?byId[i.ex].prescriptions[0].dose.unit:'reps');
+ const runN=Object.values(runs).filter(t=>ymd(t)>=from).length,miss=plan.filter(s=>s.date>=from&&s.date<today&&status(s,history,today).key==='missed');
+ out.push(`${H.length} ${H.length===1?'workout':'workouts'} logged${runN?`, ${runN} ${runN===1?'run':'runs'} done`:''}${miss.length?`, ${miss.length} planned ${miss.length===1?'session':'sessions'} missed`+(miss.some(s=>s.reason)?' ('+[...new Set(miss.map(s=>s.reason).filter(Boolean))].join(', ')+')':''):''}.`);
+ const all=H.flatMap(w=>w.items.map(i=>({i,w}))),list=(t,f)=>{const r=all.filter(f);if(r.length)out.push('',t,...r.map(({i,w})=>`- ${nm(i)}, ${d(w.start)}${i.note?': '+i.note.replace(/\s+/g,' ').trim():''}`))};
+ list('Caused pain:',({i})=>i.pain);list('Too hard:',({i})=>!i.pain&&i.effort==='hard');list('Too easy:',({i})=>!i.pain&&i.effort==='easy');list('Other notes:',({i})=>!i.pain&&!['hard','easy'].includes(i.effort)&&i.note);
+ const by={};for(const {i,w} of all)if(done(i).length)(by[i.ex]=by[i.ex]||[]).push({i,w});const best=x=>{const s=done(x.i),t=s.reduce((a,b)=>(+b.w||0)>(+a.w||0)?b:a);return `${s.length} x ${setText(t,un(x.i))}`};
+ if(Object.keys(by).length)out.push('','What I did:',...Object.values(by).map(l=>`- ${nm(l[0].i)} (${l.length}x): ${best(l[0])}${l.length>1&&best(l[l.length-1])!==best(l[0])?', now '+best(l[l.length-1]):''}`));
+ if(questions&&questions.trim())out.push('','Questions:',questions.trim());return out.join('\n')}
 function nextRun(r,runs){let done=0,n=null;for(const k of r.weeks)k.sessions.forEach((s,i)=>{const id=r.date+'/'+k.week+'/'+i;if(runs[id])done++;else if(!n)n={id,week:k.week,...s}});return n&&{...n,done}}
 const left=i=>i.sets.some(s=>!s.done);
 function next(w,cur){const n=w.items.length,at=k=>(cur+k)%n;if(w.mode!=='circuit'&&left(w.items[cur]))return cur;for(let k=1;k<=n;k++)if(left(w.items[at(k)]))return at(k);return -1}
 function setText(s,unit){return(s.v?s.v+(unit==='sec'?' sec':' reps'):'done')+(s.w?' at '+s.w+'kg':'')+(s.band?', '+s.band+' band':'')}
 function youtube(u){const m=String(u).match(/^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/))([\w-]{11})/);return m?m[1]:null}
-return{parse,canHome,rows,seconds,matches,suggest,swap,lastSets,newItem,next,left,setText,youtube,session,week,ymd,addDays,monday,merge,planFilter,status,statusText,matchPlan,areaLast,held,ready,weekText,nextRun,PLACES}})();
+return{parse,canHome,rows,seconds,matches,suggest,swap,lastSets,newItem,next,left,setText,youtube,session,week,ymd,addDays,monday,merge,planFilter,status,statusText,matchPlan,areaLast,held,ready,weekText,physioText,nextRun,PLACES}})();
 if(typeof module!=='undefined')module.exports=Logic;
