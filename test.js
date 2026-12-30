@@ -30,6 +30,8 @@ const txt=L.weekText({plan:pl,history:PH,runs:{},byId,routines:P.routines,now:at
 const PT=[wk(3,'2027-01-08',[st('8','45'),st('8','45')],{note:'fine',effort:'easy'}),wk(2,'2027-01-05',full,{pain:true,note:'knee\nache'}),wk(1,'2026-12-01',full)];
 const pt=L.physioText({plan:pl,history:PT,runs:{a:at('2027-01-06')},byId,routines:P.routines,from:'2027-01-01',questions:'Can I run?',now:at('2027-01-10',18)});
 for(const re of [/^Summary since 1 Jan\n\n2 workouts logged, 1 run done, 2 planned sessions missed\./,/Caused pain:\n- Single Leg Press, 5 Jan: knee ache/,/Too easy:\n- Single Leg Press, 8 Jan: fine/,/Single Leg Press \(2x\): 2 x 8 reps at 40kg, now 2 x 8 reps at 45kg/,/Questions:\nCan I run\?$/])assert.match(pt,re);
+for(const x of P.exercises){const l=L.alternatives(P.exercises,x,[x.id],{where:'gym',areas:[],types:[],kit:[],not:[]},{...o,random:()=>0});assert(!l.includes(x)&&l.every(y=>y.areas.some(a=>x.areas.includes(a))))}
+const dw={items:[L.newItem(lp,null,[]),L.newItem(X('Dead Bug'),null,[])]};dw.items[0].sets[0].done=true;assert(L.drop(dw,0));assert.deepEqual([dw.items.length,dw.items[0].sets.length],[2,1]);assert(!L.drop(dw,1));assert.equal(dw.items.length,1);
 const V=f=>/VERSION='(v\d+)'/.exec(require('fs').readFileSync(__dirname+'/'+f,'utf8'))[1];assert.equal(V('sw.js'),V('app.js'));
 console.log('logic tests passed');
 for(const q of ['30 min glutes and hips at home','45 min legs at the gym'])console.log(q,'=>',L.suggest(P.exercises,L.parse(q),o).map(x=>x.name));

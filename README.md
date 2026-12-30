@@ -16,4 +16,4 @@ A session is `date_time_place_minutes[_tags]`, for example `2027-01-04_2000_gym_
 - Places: `home`, `gym`, `hotel` (room only, uses the travel equipment list), `run` (next session in the run plan).
 - Area tags: `quads hamstrings glutes adductors calves shins ankles feet hips hip-flexors core side-core lower-back upper-back chest shoulders`. Type tags: `strength mobility plyometric isometric-hold balance warm-up`. Join with dots. No tags means a mix.
 
-Everything after `#` stays on the phone and is never sent to the web host. Extra tests: `node e2e_plan.js <pack.json>` and `node e2e_notes.js <pack.json>`.
+Everything after `#` stays on the phone and is never sent to the web host. Extra tests: `node e2e_plan.js <pack.json>`, `node e2e_notes.js <pack.json>` and `node e2e_swap.js <pack.json>`.

@@ -42,8 +42,12 @@ function suggest(all,f,o){let pool=all.filter(x=>matches(x,f,o)).map(x=>({x,s:sc
   pool.sort((a,b)=>val(b)-val(a));const i=f.count?0:pool.findIndex(p=>t+seconds(p.x,o.rest)<=limit+60||!out.length);if(i<0)break;
   const [p]=pool.splice(i,1);out.push(p.x);t+=seconds(p.x,o.rest);p.x.areas.forEach(a=>seen[a]=(seen[a]||0)+1)}
  return out.sort((a,b)=>ORDER.indexOf(a.type)-ORDER.indexOf(b.type))}
-function swap(all,x,used,f,o){return all.filter(y=>!used.includes(y.id)&&y.areas.some(a=>x.areas.includes(a))&&matches(y,{...f,areas:[],types:f.types},o))
- .map(y=>({y,s:score(y,{...f,areas:x.areas},o)+(y.type===x.type?2:0)})).sort((a,b)=>b.s-a.s).map(p=>p.y)[0]||null}
+const swap=(...a)=>alternatives(...a)[0]||null;
+// Exercises that share an area with x, best match first.
+function alternatives(all,x,used,f,o){return all.filter(y=>!used.includes(y.id)&&y.areas.some(a=>x.areas.includes(a))&&matches(y,{...f,areas:[],types:f.types},o))
+ .map(y=>({y,s:score(y,{...f,areas:x.areas},o)+(y.type===x.type?2:0)})).sort((a,b)=>b.s-a.s).map(p=>p.y)}
+// Take exercise n out of a workout. Ticked sets are kept as the record; the untouched rest goes. Returns true if anything was kept.
+function drop(w,n){const i=w.items[n],d=i.sets.filter(s=>s.done);if(d.length){i.sets=d;return true}w.items.splice(n,1);return false}
 function lastSets(history,id,rx){for(const w of history){const it=w.items.find(i=>i.ex===id&&i.rx===rx&&i.sets.some(s=>s.done));if(it)return{date:w.start,sets:it.sets.filter(s=>s.done)}}return null}
 function newItem(x,rx,history){const r=x.prescriptions.find(p=>p.date===rx)||x.prescriptions[0],l=lastSets(history,x.id,r.date),n=rows(r.dose);
  return{ex:x.id,rx:r.date,note:'',pain:false,effort:'',useW:x.load==='weight'||!!(l&&l.sets.some(s=>s.w)),sets:Array.from({length:n},(_,i)=>{const p=l&&(l.sets[i]||l.sets[l.sets.length-1]);return{v:r.dose.lo?String(r.dose.lo):'',w:p?p.w||'':'',band:p?p.band||'':'',done:false}})}}
@@ -101,5 +105,5 @@ const left=i=>i.sets.some(s=>!s.done);
 function next(w,cur){const n=w.items.length,at=k=>(cur+k)%n;if(w.mode!=='circuit'&&left(w.items[cur]))return cur;for(let k=1;k<=n;k++)if(left(w.items[at(k)]))return at(k);return -1}
 function setText(s,unit){return(s.v?s.v+(unit==='sec'?' sec':' reps'):'done')+(s.w?' at '+s.w+'kg':'')+(s.band?', '+s.band+' band':'')}
 function youtube(u){const m=String(u).match(/^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/))([\w-]{11})/);return m?m[1]:null}
-return{parse,canHome,rows,seconds,matches,suggest,swap,lastSets,newItem,next,left,setText,youtube,session,week,ymd,addDays,monday,merge,planFilter,status,statusText,matchPlan,areaLast,held,ready,weekText,physioText,nextRun,PLACES}})();
+return{parse,canHome,rows,seconds,matches,suggest,swap,alternatives,drop,lastSets,newItem,next,left,setText,youtube,session,week,ymd,addDays,monday,merge,planFilter,status,statusText,matchPlan,areaLast,held,ready,weekText,physioText,nextRun,PLACES}})();
 if(typeof module!=='undefined')module.exports=Logic;
